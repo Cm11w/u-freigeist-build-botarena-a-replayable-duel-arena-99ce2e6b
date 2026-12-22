@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — Sealed-Bid Exchange</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f4ead8'/%3E%3Ctext x='16' y='23' font-size='18' font-family='monospace' font-weight='bold' text-anchor='middle' fill='%2317202b'%3EB%3C/text%3E%3C/svg%3E">
+<style>
+  :root{--paper:#f4ead8;--paper2:#efe0c4;--ink:#17202b;--amber:#d9820f;--amber-bg:#f7dfae;--teal:#0e7c86;--teal-bg:#cde8e4;--red:#c0272d;--muted:#6b5f45}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,'Times New Roman',serif}
+  body{background-image:repeating-linear-gradient(0deg,transparent,transparent 31px,rgba(23,32,43,.045) 32px)}
+  #app{max-width:1280px;margin:0 auto;padding:14px 22px 18px}
+  header{display:flex;align-items:flex-end;gap:22px;border-bottom:4px double var(--ink);padding-bottom:8px}
+  h1{font-family:'Courier New',monospace;font-size:50px;letter-spacing:2px;margin:0;line-height:.95}
+  .subtitle{font-family:'Courier New',monospace;font-weight:bold;font-size:21px;letter-spacing:4px;color:var(--red)}
+  .counts{font-family:'Courier New',monospace;font-weight:bold;font-size:17px;background:var(--ink);color:var(--paper);padding:6px 12px;white-space:nowrap}
+  nav{display:flex;gap:8px;margin:8px 0}
+  nav button,.btn{font-family:'Courier New',monospace;font-weight:bold;font-size:16px;background:transparent;color:var(--ink);border:2px solid var(--ink);padding:7px 16px;cursor:pointer;letter-spacing:1px}
+  nav button.active{background:var(--ink);color:var(--paper)}
+  .btn:hover,nav button:hover{background:var(--paper2)}
+  nav button.active:hover{background:var(--ink)}
+  .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px;font-family:'Courier New',monospace;font-size:15px;font-weight:bold}
+  select{max-width:152px} select,input[type=text]{font-family:'Courier New',monospace;font-size:15px;font-weight:bold;background:#fff8ea;color:var(--ink);border:2px solid var(--ink);padding:6px 8px}
+  .arena-grid{display:grid;grid-template-columns:1fr 300px 1fr;gap:16px;align-items:stretch}
+  .bid-card{position:relative;border:3px solid var(--ink);padding:12px 18px;min-height:296px}
+  .bid-card.amber{background:var(--amber-bg);box-shadow:6px 6px 0 var(--amber)}
+  .bid-card.teal{background:var(--teal-bg);box-shadow:6px 6px 0 var(--teal)}
+  .seat{font-family:'Courier New',monospace;font-weight:bold;letter-spacing:3px;font-size:16px}
+  .amber .seat{color:var(--amber)} .teal .seat{color:var(--teal)}
+  .bot-name{font-size:40px;font-weight:bold;line-height:1.05}
+  .bot-desc{font-style:italic;font-size:15px;color:#3d3627;min-height:38px}
+  .bid-label{font-family:'Courier New',monospace;letter-spacing:4px;font-weight:bold;font-size:15px;margin-top:6px}
+  .bid-value{font-family:'Courier New',monospace;font-size:82px;font-weight:bold;line-height:1}
+  .bid-meta{font-family:'Courier New',monospace;font-size:18px;font-weight:bold}
+  .invalid{color:var(--red)}
+  .pips{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 4px;max-width:300px}
+  .pip{width:16px;height:16px;border:2px solid var(--ink);background:transparent}
+  .amber .pip.full{background:var(--amber)} .teal .pip.full{background:var(--teal)}
+  .score-row{display:flex;justify-content:space-between;align-items:baseline;font-family:'Courier New',monospace;font-weight:bold;font-size:17px}
+  .score{font-size:44px}
+  .stamp{position:absolute;right:18px;bottom:114px;transform:rotate(-8deg);border:4px solid var(--red);color:var(--red);font-family:'Courier New',monospace;font-weight:bold;font-size:30px;letter-spacing:2px;padding:2px 12px;background:rgba(244,234,216,.75)}
+  .ticket{border:3px dashed var(--ink);background:#fff8ea;padding:14px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:6px}
+  .ticket .order-no{font-family:'Courier New',monospace;font-weight:bold;font-size:24px;letter-spacing:2px}
+  .size-boxes{font-size:34px;letter-spacing:4px;line-height:1}
+  .ticket .nums{font-family:'Courier New',monospace;font-weight:bold;font-size:21px;line-height:1.45}
+  .ticket .why{font-size:17px;font-style:italic;border-top:2px solid var(--ink);padding-top:8px}
+  .rule{font-family:'Courier New',monospace;font-weight:bold;font-size:19px;text-align:center;background:var(--ink);color:var(--paper);padding:8px 10px;margin:14px 0 10px;letter-spacing:.5px}
+  .ribbon-row{display:flex;align-items:center;gap:8px;margin:5px 0}
+  .ribbon-label{font-family:'Courier New',monospace;font-weight:bold;font-size:15px;width:104px;white-space:nowrap}
+  .ribbon{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;flex:1}
+  .cell{height:27px;border:2px solid var(--ink);font-family:'Courier New',monospace;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;background:#fff8ea}
+  .cell.win-a{background:var(--amber);color:#fff}
+  .cell.win-b{background:var(--teal);color:#fff}
+  .cell.win-none{background:#cbbfa3;color:#5c5138}
+  .cell.current{outline:4px solid var(--red);outline-offset:-1px}
+  .seedhash{font-family:'Courier New',monospace;font-weight:bold;font-size:30px;white-space:nowrap;text-align:center;margin-top:10px;letter-spacing:1px}
+  .seedhash .hash{color:var(--red)}
+  .seedhash.big{font-size:52px}
+  .seedhash.long{font-size:23px}
+  .sort-note{font-family:'Courier New',monospace;font-size:14px;color:var(--muted);text-align:right;margin-top:6px}
+  table.league{width:100%;border-collapse:collapse;font-family:'Courier New',monospace}
+  table.league th{font-size:19px;letter-spacing:2px;border-bottom:4px double var(--ink);padding:8px;text-align:center}
+  table.league td{font-size:34px;font-weight:bold;padding:9px 8px;border-bottom:2px solid var(--ink);text-align:center}
+  table.league td.bot{text-align:left;font-family:Georgia,serif;font-size:38px}
+  table.league tr:first-child td{background:var(--amber-bg)}
+  .note{font-family:'Courier New',monospace;font-size:17px;font-weight:bold;margin:12px 0}
+  .compare-grid{display:grid;grid-template-columns:1fr 340px 1fr;gap:16px;align-items:stretch}
+  .version-card{border:3px solid var(--ink);padding:16px;text-align:center}
+  .version-card.x{background:var(--amber-bg);box-shadow:6px 6px 0 var(--amber)}
+  .version-card.y{background:var(--teal-bg);box-shadow:6px 6px 0 var(--teal)}
+  .version-card .total{font-family:'Courier New',monospace;font-size:92px;font-weight:bold;line-height:1}
+  .diff-box{border:3px dashed var(--ink);background:#fff8ea;text-align:center;padding:16px;display:flex;flex-direction:column;justify-content:center}
+  .diff-box .diff{font-family:'Courier New',monospace;font-size:84px;font-weight:bold;color:var(--red);line-height:1}
+  .changed{font-family:'Courier New',monospace;font-size:16px;font-weight:bold;line-height:1.5;margin-top:12px}
+  pre.code{background:var(--ink);color:#f4ead8;padding:16px;font-size:15px;overflow-x:auto;line-height:1.5}
+  textarea{width:100%;min-height:130px;font-family:'Courier New',monospace;font-size:13px;background:#fff8ea;color:var(--ink);border:2px solid var(--ink);padding:8px}
+  .dev-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  h2{font-family:'Courier New',monospace;letter-spacing:2px;font-size:24px;margin:14px 0 8px}
+  .status{font-family:'Courier New',monospace;font-weight:bold;font-size:16px;margin:8px 0}
+  .status.err{color:var(--red)}
+  footer{font-family:'Courier New',monospace;font-size:14px;color:var(--muted);margin-top:12px;border-top:2px solid var(--ink);padding-top:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
